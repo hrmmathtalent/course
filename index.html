@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Math Talent - Admin</title>
+  <base target="_top">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #f1f5f9; }
+    .tab-btn { transition: all 0.2s; }
+    .tab-btn.active { background-color: #1e40af; color: white; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .order-row { cursor: pointer; }
+    .order-row:hover { background-color: #f8fafc; }
+    .action-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; margin: 1px; transition: all 0.2s; }
+    .action-btn:hover { transform: scale(1.1); }
+    .stock-card { transition: all 0.2s ease; }
+    .stock-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+    .category-chip { font-size: 0.75rem; padding: 4px 12px; border-radius: 9999px; font-weight: 500; white-space: nowrap; }
+    .chip-active { background-color: #1e40af; color: white; }
+    .drag-ghost { opacity: 0.4; }
+    .draggable-handle { cursor: grab; }
+    .sort-mode-active { background-color: #fef3c7; color: #92400e; }
+    .tracking-link { color: #2563eb; text-decoration: underline; font-size: 12px; }
+    .copy-btn { cursor: pointer; color: #6b7280; }
+    .copy-btn:hover { color: #1e40af; }
+    .status-chip { font-size: 0.7rem; padding: 2px 8px; border-radius: 9999px; font-weight: 500; white-space: nowrap; }
+    @media (max-width: 640px) {
+      .action-btn { width: 28px; height: 28px; }
+      .order-table th, .order-table td { padding: 0.5rem 0.25rem; font-size: 0.65rem; }
+    }
+    .barcode-item { border: 1px dashed #cbd5e1 !important; border-radius: 0 !important; padding: 4px; margin: 0; text-align: center; }
+    @media print {
+      body > *:not(#stock-print-area) { display: none !important; }
+      #stock-print-area { display: grid !important; position: static; width: 100%; margin: 0; padding: 0; }
+      #stock-print-area * { display: block !important; }
+      .barcode-item { page-break-inside: avoid; border: 1px dashed #cbd5e1 !important; }
+      .barcode-item svg { max-width: 100%; }
+    }
+  </style>
+</head>
+<body class="p-2 sm:p-6 min-h-screen flex justify-center items-start">
+  <!-- Global Loading Line -->
+  <div id="global-loading-line" style="position: fixed; top:0; left:0; width:100%; height:3px; z-index:9999; display:none; pointer-events:none;">
+    <div id="global-loading-progress" style="width:0%; height:100%; background: linear-gradient(90deg, #1e40af, #22c55e); transition: width 0.3s ease;"></div>
+  </div>
+  <div class="max-w-7xl w-full bg-white rounded-2xl shadow-xl p-3 sm:p-8 border border-slate-200">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 sm:pb-6 mb-4 sm:mb-6 border-b border-slate-200 gap-4">
+      <div class="flex items-center gap-3 sm:gap-4">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-blue-700 p-0.5 bg-white shadow-md flex-shrink-0 overflow-hidden">
+          <img src="https://mathtalentschool.com/th/wp-content/uploads/2023/06/Math-Small-300x300.png" alt="Logo" class="w-full h-full object-cover rounded-full" />
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-bold text-blue-950 leading-tight">Math Talent</h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">ระบบจัดการ (Admin)</p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="goToPage('orders')" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          <i class="fa-solid fa-store mr-1"></i> ระบบสั่งซื้อ
+        </button>
+        <button onclick="goToPage('assets')" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          <i class="fa-solid fa-boxes-stacked mr-1"></i> รายการครุภัณฑ์
+        </button>
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <div class="flex gap-2 mb-4">
+      <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-semibold" onclick="switchTab('orders')">
+        <i class="fa-solid fa-list-check mr-1"></i> ประวัติคำสั่งซื้อ
+      </button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-slate-200 text-slate-700" onclick="switchTab('stock')">
+        <i class="fa-solid fa-boxes-stacked mr-1"></i> จัดการสต็อก
+      </button>
+    </div>
+
+    <!-- Orders Tab -->
+    <div id="tab-orders" class="tab-content active">
+      <div class="overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-sm">
+        <table class="order-table w-full text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <tr>
+              <th class="p-2 sm:p-3 text-left font-semibold">Order ID</th>
+              <th class="p-2 sm:p-3 text-left font-semibold hidden sm:table-cell">วันที่</th>
+              <th class="p-2 sm:p-3 text-left font-semibold">สาขา</th>
+              <th class="p-2 sm:p-3 text-right font-semibold">ยอดรวม</th>
+              <th class="p-2 sm:p-3 text-center font-semibold">สถานะ</th>
+              <th class="p-2 sm:p-3 text-center font-semibold hidden md:table-cell">Tracking</th>
+              <th class="p-2 sm:p-3 text-center font-semibold">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="orders-tbody">
+            <tr><td colspan="7" class="text-center py-10 text-slate-400"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>กำลังโหลด...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Stock Tab -->
+    <div id="tab-stock" class="tab-content">
+      <div class="flex flex-col gap-4 mb-4">
+        <div class="flex flex-wrap gap-2" id="stock-category-chips"></div>
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <div class="flex-1 w-full sm:max-w-xs flex gap-2">
+            <div class="relative flex-1">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="text" id="stock-search-input" placeholder="ค้นหาสินค้า..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:border-blue-600 w-full" oninput="filterStock()">
+            </div>
+            <button onclick="startScanner('search')" class="bg-slate-100 text-slate-600 px-3 rounded-lg hover:bg-slate-200" title="สแกนค้นหา"><i class="fa-solid fa-qrcode"></i></button>
+          </div>
+          <div class="flex gap-2 ml-auto">
+            <button id="stock-select-mode-btn" onclick="toggleStockSelectMode()" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold text-xs sm:text-sm">
+              <i class="fa-solid fa-check-double mr-1"></i> เลือก
+            </button>
+            <button id="stock-view-toggle-btn" onclick="toggleStockView()" class="p-2.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200" title="สลับมุมมอง">
+              <i data-lucide="grid-2x2" class="w-5 h-5"></i>
+            </button>
+            <button id="sort-mode-btn" onclick="toggleSortMode()" class="p-2.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200" title="เปิด/ปิด โหมดลากเรียงลำดับ">
+              <i data-lucide="grip-vertical" class="w-5 h-5"></i>
+            </button>
+            <button onclick="openAddProduct()" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition">
+              <i class="fa-solid fa-plus mr-1"></i> เพิ่มสินค้า
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Bar (Selection Mode) -->
+      <div id="stock-action-bar" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4 flex items-center justify-between">
+        <span class="text-sm font-semibold text-blue-800"><span id="stock-selected-count">0</span> รายการที่เลือก</span>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="duplicateSelectedProducts()" class="bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-blue-800"><i class="fa-solid fa-copy mr-1"></i> ทำรายการซ้ำ</button>
+          <button onclick="deleteSelectedProducts()" class="bg-red-500 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-red-600"><i class="fa-solid fa-trash mr-1"></i> ลบ</button>
+          <button onclick="printSelectedProducts()" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-slate-800"><i class="fa-solid fa-print mr-1"></i> พิมพ์บาร์โค้ด</button>
+        </div>
+      </div>
+
+      <!-- Gallery View -->
+      <div id="stock-gallery-view" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+      <!-- Table View -->
+      <div id="stock-table-view" class="hidden overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-sm">
+        <table class="w-full text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <tr>
+              <th id="stock-th-checkbox" class="p-2 w-10 hidden"><input type="checkbox" id="stock-select-all-checkbox" onchange="toggleSelectAllProducts(this)"></th>
+              <th class="p-2">ลำดับ</th>
+              <th class="p-2">ชื่อ</th>
+              <th class="p-2">หมวดหมู่</th>
+              <th class="p-2 text-right">ราคา</th>
+              <th class="p-2 text-right">สต็อก</th>
+              <th class="p-2 text-right">Awaiting</th>
+              <th class="p-2 text-center">สถานะ</th>
+              <th class="p-2 text-center">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="stock-table-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tracking Modal -->
+  <div id="tracking-modal" class="fixed inset-0 z-50 bg-black/40 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl">
+      <h3 class="text-lg font-bold text-blue-950 mb-4"><i class="fa-solid fa-truck-fast mr-2 text-blue-600"></i>กรอกเลข Tracking</h3>
+      <div class="flex gap-2 mb-4">
+        <input type="text" id="tracking-input" placeholder="กรอกเลข Tracking (ไม่บังคับ)" class="flex-1 border rounded-lg px-3 py-2 text-sm">
+        <button onclick="startScanner('tracking')" class="bg-purple-600 text-white px-3 py-2 rounded-lg"><i class="fa-solid fa-qrcode"></i></button>
+      </div>
+      <div class="flex items-center gap-2 mb-4">
+        <input type="checkbox" id="seller-own-fleet" class="w-4 h-4 accent-blue-600" onchange="toggleSellerFleet(this)">
+        <label for="seller-own-fleet" class="text-sm">Seller Own Fleet</label>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeTrackingModal()" class="px-4 py-2 bg-slate-200 rounded-lg text-sm">ยกเลิก</button>
+        <button id="confirm-tracking-btn" class="px-4 py-2 bg-blue-700 text-white rounded-lg text-sm font-bold">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Detail Modal -->
+  <div id="order-detail-modal" class="fixed inset-0 z-50 bg-black/40 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="sticky top-0 bg-white z-10 flex justify-between items-center p-4 border-b">
+        <h3 class="text-lg font-bold text-blue-950">รายละเอียดคำสั่งซื้อ</h3>
+        <button onclick="closeOrderDetailModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <div id="order-detail-content" class="p-4 sm:p-6"></div>
+    </div>
+  </div>
+
+  <!-- Product Detail Modal (Read-only) -->
+  <div id="product-detail-modal" class="fixed inset-0 z-50 bg-black/40 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="sticky top-0 bg-white z-10 flex justify-between items-center p-4 border-b">
+        <h3 class="text-lg font-bold text-blue-950">รายละเอียดสินค้า</h3>
+        <button onclick="closeProductDetailModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <div id="product-detail-content" class="p-4 sm:p-6"></div>
+    </div>
+  </div>
+
+  <!-- Product Form Modal -->
+  <div id="product-form-modal" class="fixed inset-0 z-50 bg-black/40 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl max-h-[90vh] overflow-y-auto p-6">
+      <h3 class="text-lg font-bold text-blue-950 mb-4" id="product-form-title">เพิ่มสินค้า</h3>
+      <form id="product-form" onsubmit="handleProductFormSubmit(event)">
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">ชื่อสินค้า (Product)</label>
+            <input type="text" id="product-name" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">หมวดหมู่ (Category)</label>
+              <select id="product-category" class="w-full border rounded-lg px-3 py-2 text-sm"></select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">รหัสสินค้า</label>
+              <div class="flex gap-2">
+                <input type="text" id="product-code" class="flex-1 border rounded-lg px-3 py-2 text-sm font-mono">
+                <button type="button" onclick="startScanner('product')" class="bg-slate-100 text-slate-600 px-3 rounded-lg hover:bg-slate-200"><i class="fa-solid fa-qrcode"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">ราคา</label>
+              <input type="number" id="product-price" class="w-full border rounded-lg px-3 py-2 text-sm" min="0" value="0">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">Low Stock</label>
+              <input type="number" id="product-lowstock" class="w-full border rounded-lg px-3 py-2 text-sm" min="0" value="3">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">Available Stock</label>
+              <input type="number" id="product-stock" class="w-full border rounded-lg px-3 py-2 text-sm" min="0" value="0">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">Awaiting Shipment</label>
+              <input type="number" id="product-awaiting" class="w-full border rounded-lg px-3 py-2 text-sm" min="0" value="0">
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">รูปภาพ (หลายลิงก์คั่นด้วย ,)</label>
+            <textarea id="product-picture" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">ตัวเลือก (Choices) และสต็อก</label>
+            <div id="choices-container"></div>
+            <button type="button" onclick="addChoiceRow()" class="text-blue-600 text-xs mt-1"><i class="fa-solid fa-plus mr-1"></i>เพิ่มตัวเลือก</button>
+          </div>
+          <input type="hidden" id="product-number" value="">
+          <input type="hidden" id="product-row-index" value="">
+        </div>
+        <div class="flex gap-2 justify-between mt-6">
+          <div class="flex gap-2">
+            <button type="button" id="delete-product-btn" onclick="deleteCurrentProduct()" class="px-4 py-2 bg-red-500 text-white rounded-lg text-sm font-bold hidden">ลบรายการ</button>
+            <button type="button" id="duplicate-product-btn" onclick="duplicateCurrentProduct()" class="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg text-sm font-bold hidden">ทำรายการซ้ำ</button>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeProductForm()" class="px-4 py-2 bg-slate-200 rounded-lg text-sm">ยกเลิก</button>
+            <button type="submit" class="px-4 py-2 bg-blue-700 text-white rounded-lg text-sm font-bold">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Print Barcode Modal -->
+  <div id="stock-print-modal" class="fixed inset-0 z-[80] bg-black/60 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="sticky top-0 bg-white z-10 flex justify-between items-center p-4 border-b">
+        <h3 class="text-lg font-bold text-blue-950">พิมพ์บาร์โค้ดสินค้า</h3>
+        <button onclick="closeStockPrintModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <div class="p-6">
+        <div class="flex gap-4 mb-4">
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">จำนวนชุดต่อรายการ</label>
+            <input type="number" id="stock-print-copies" class="border border-slate-200 rounded-lg px-3 py-2 text-sm" value="1" min="1" onchange="renderStockPrintPreview()">
+          </div>
+        </div>
+        <div id="stock-print-area" class="grid gap-2 p-2 border border-slate-200 rounded-xl"></div>
+      </div>
+      <div class="p-4 border-t flex justify-end gap-2">
+        <button onclick="closeStockPrintModal()" class="px-4 py-2 bg-slate-200 rounded-lg text-sm font-semibold">ยกเลิก</button>
+        <button onclick="window.print()" class="px-6 py-2 bg-blue-700 text-white rounded-lg text-sm font-bold"><i class="fa-solid fa-print mr-1"></i> พิมพ์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scanner Overlay -->
+  <div id="scanner-overlay" class="fixed inset-0 z-[60] bg-black hidden flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-sm rounded-2xl overflow-hidden bg-white relative">
+      <div id="scanner-reader"></div>
+    </div>
+    <button onclick="stopScanner()" class="mt-8 bg-white/20 text-white px-8 py-3 rounded-full font-bold backdrop-blur-md">ยกเลิก</button>
+  </div>
+
+  <script>
+    // ==================== CONFIG ====================
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxWfWm-4KRnnSRCeBDJvks2q-nHi6iyVCfKoiRyiBkymJR-KztHvCMJlYUJty5LpWOl/exec';
+    let currentTab = 'orders';
+    let ordersData = [];
+    let stockData = [];
+    let categories = [];
+    let selectedOrderId = null;
+    let scannerInstance = null;
+    let stockView = 'gallery';
+    let currentCategoryFilter = '';
+    let sortMode = false;
+    let sortableInstances = [];
+    let loadingCount = 0;
+    let stockSelectMode = false;
+    let selectedProducts = new Set();
+    let expandedProducts = new Set();
+
+    // ==================== NAVIGATION ====================
+    function goToPage(page) {
+      if (page === 'orders') window.location.href = 'orders.html';
+      else if (page === 'assets') window.location.href = 'assets.html';
+      else if (page === 'index') window.location.href = 'index.html';
+    }
+
+    // ==================== GLOBAL LOADING ====================
+    function showLoading() {
+      loadingCount++;
+      const bar = document.getElementById('global-loading-line');
+      const progress = document.getElementById('global-loading-progress');
+      if (!bar || !progress) return;
+      bar.style.display = 'block';
+      progress.style.width = '0%';
+      requestAnimationFrame(() => { progress.style.width = '90%'; });
+    }
+
+    function hideLoading() {
+      loadingCount = Math.max(0, loadingCount - 1);
+      if (loadingCount > 0) return;
+      const bar = document.getElementById('global-loading-line');
+      const progress = document.getElementById('global-loading-progress');
+      if (!bar || !progress) return;
+      progress.style.width = '100%';
+      setTimeout(() => { bar.style.display = 'none'; progress.style.width = '0%'; }, 200);
+    }
+
+    // ==================== API HELPERS ====================
+    async function apiGet(action) {
+      showLoading();
+      try {
+        const url = `${GAS_API_URL}?action=${encodeURIComponent(action)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.success === false) throw new Error(data.message || 'Error');
+        return data;
+      } finally { hideLoading(); }
+    }
+
+    async function apiPost(action, payload = {}) {
+      showLoading();
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action, ...payload })
+        });
+        const data = await res.json();
+        if (data && data.success === false) throw new Error(data.message || 'Error');
+        return data;
+      } finally { hideLoading(); }
+    }
+
+    // ==================== CARRIER DETECTION ====================
+    function detectCarrier(trackingNo) {
+      const t = String(trackingNo || '').trim().toUpperCase();
+      if (!t) return { carrier: '', url: null };
+      if (t === 'SELLER OWN FLEET' || t === 'SELLER_OWN_FLEET') return { carrier: 'Seller Own Fleet', url: null };
+      if (/^[A-Z]{2}\d{9}TH$/.test(t)) return { carrier: 'Thai Post', url: 'https://track.thailandpost.co.th/?lang=th&barcode=' + t };
+      if (/^TH\d{10,13}$/.test(t)) return { carrier: 'Flash Express', url: 'https://www.flashexpress.co.th/tracking/?tracking_no=' + t };
+      if (/^\d{12}$/.test(t)) return { carrier: 'Kerry Express', url: 'https://th.kerryexpress.com/th/track/?track=' + t };
+      if (/^\d{12,13}$/.test(t)) return { carrier: 'J&T Express', url: 'https://www.jtexpress.co.th/index/detail?id=' + t };
+      if (/^[A-Z]{2}\d{10,12}$/.test(t)) return { carrier: 'Best Express', url: 'https://www.best-inc.co.th/tracking?tracking=' + t };
+      if (/^CJ\d{8,12}$/.test(t)) return { carrier: 'CJ Logistics', url: 'https://www.cjlogistics.com/th/tracking?tracking_no=' + t };
+      if (/^\d{10}$/.test(t) || /^[A-Z]{2}\d{9,10}$/.test(t)) return { carrier: 'DHL', url: 'https://www.dhl.com/th-th/home/tracking.html?tracking-id=' + t };
+      if (/^\d{12}$/.test(t) || /^7\d{11}$/.test(t)) return { carrier: 'FedEx', url: 'https://www.fedex.com/fedextrack/?trknbr=' + t };
+      if (/^NIM\d{6,}$/.test(t)) return { carrier: 'NIM Express', url: 'https://www.nimexpress.com/tracking?tracking_no=' + t };
+      if (/^NV\d{8,}$/.test(t)) return { carrier: 'Ninja Van', url: 'https://www.ninjavan.co/th-th/tracking?id=' + t };
+      if (/^SCG\d{6,}$/.test(t)) return { carrier: 'SCG Express', url: 'https://www.scgexpress.co.th/tracking?tracking_no=' + t };
+      if (/^\d{10,12}$/.test(t)) return { carrier: 'Shippop', url: 'https://www.shippop.com/tracking?tracking_no=' + t };
+      if (/^SD\d{6,}$/.test(t) || /^\d{10}$/.test(t)) return { carrier: 'Speed-D', url: 'https://speed-d.com/tracking?tracking_no=' + t };
+      if (/^SPX\d{8,}$/.test(t) || /^\d{12}$/.test(t)) return { carrier: 'Shopee Xpress', url: 'https://spx.co.th/tracking?tracking_no=' + t };
+      if (/^\d{9,10}$/.test(t)) return { carrier: 'TNT', url: 'https://www.tnt.com/express/th_th/site/shipping-tools/tracking.html?searchType=con&cons=' + t };
+      if (/^YLK\d{6,}$/.test(t)) return { carrier: 'Yusen Logistics', url: 'https://www.yusen-logistics.com/th_en/tracking?tracking_no=' + t };
+      if (/^TP\d{6,}$/.test(t)) return { carrier: 'TP', url: 'https://track.thailandpost.co.th/?lang=th&barcode=' + t };
+      if (/^A\d{9,12}$/.test(t)) return { carrier: 'Aramex', url: 'https://www.aramex.com/th/en/track/shipments?tracking_no=' + t };
+      return { carrier: 'ไม่สามารถระบุผู้ให้บริการได้', url: null };
+    }
+
+    function renderTrackingCell(tracking) {
+      if (!tracking) return '<span class="text-slate-400">-</span>';
+      const info = detectCarrier(tracking);
+      let html = '';
+      if (info.url) html = `<a href="${info.url}" target="_blank" class="tracking-link">${tracking}</a>`;
+      else html = `<span class="font-mono">${tracking}</span>`;
+      html += ` <span class="text-xs text-slate-500">${info.carrier || ''}</span>`;
+      html += `<button class="copy-btn ml-1" onclick="event.stopPropagation(); copyTracking('${tracking}')" title="คัดลอก"><i class="fa-solid fa-copy"></i></button>`;
+      return html;
+    }
+
+    function copyTracking(text) {
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast('คัดลอกเลข Tracking แล้ว', true)).catch(() => {});
+      else {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        showToast('คัดลอกเลข Tracking แล้ว', true);
+      }
+    }
+
+    function showToast(message, isSuccess = true) {
+      const toast = document.createElement('div');
+      toast.textContent = message;
+      toast.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg text-white text-sm font-semibold ${isSuccess ? 'bg-emerald-600' : 'bg-red-600'} z-[100]`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 2000);
+    }
+
+    // ==================== TAB SWITCHING ====================
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active','bg-blue-900','text-white'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      event.target.classList.add('active','bg-blue-900','text-white');
+      if (tab === 'orders') loadOrders();
+      else if (tab === 'stock') loadStock();
+    }
+
+    // ==================== ORDERS ====================
+    async function loadOrders() {
+      try {
+        ordersData = await apiGet('getOrders');
+        renderOrders();
+      } catch (e) { alert('โหลดข้อมูลคำสั่งซื้อไม่สำเร็จ: ' + e.message); }
+    }
+
+    function renderOrders() {
+      const tbody = document.getElementById('orders-tbody');
+      if (!ordersData.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">ไม่มีข้อมูลคำสั่งซื้อ</td></tr>';
+        return;
+      }
+      tbody.innerHTML = ordersData.map(o => {
+        const status = o['Status'] || 'รอการยืนยัน';
+        const tracking = o['Tracking'] || '';
+        const orderId = o['Order ID'];
+        const branch = (o['Branch'] || '').replace(/^สาขา\s*/i, '').trim();
+        const dateFormatted = formatDate(o['Timestamp']);
+        let actions = '';
+        if (status === 'รอการยืนยัน') {
+          actions = `<button onclick="event.stopPropagation(); confirmOrder('${orderId}')" class="action-btn bg-emerald-500 text-white hover:bg-emerald-600 shadow" title="ยืนยัน & ตัดสต็อก"><i class="fa-solid fa-check"></i></button>
+            <button onclick="event.stopPropagation(); cancelOrder('${orderId}')" class="action-btn bg-red-500 text-white hover:bg-red-600 shadow" title="ยกเลิก"><i class="fa-solid fa-xmark"></i></button>`;
+        } else if (status === 'ตัดสต็อกแล้ว (รอส่ง)') {
+          actions = `<button onclick="event.stopPropagation(); openTrackingModal('${orderId}')" class="action-btn bg-blue-500 text-white hover:bg-blue-600 shadow" title="แจ้งจัดส่ง"><i class="fa-solid fa-truck-fast"></i></button>
+            <button onclick="event.stopPropagation(); cancelRestock('${orderId}')" class="action-btn bg-red-500 text-white hover:bg-red-600 shadow" title="ยกเลิก & คืนสต็อก"><i class="fa-solid fa-rotate-left"></i></button>`;
+        } else if (status === 'จัดส่งแล้ว') {
+          actions = `<button onclick="event.stopPropagation(); completeOrder('${orderId}')" class="action-btn bg-blue-500 text-white hover:bg-blue-600 shadow" title="เสร็จสิ้น"><i class="fa-solid fa-flag-checkered"></i></button>
+            <button onclick="event.stopPropagation(); returnRestock('${orderId}')" class="action-btn bg-amber-500 text-white hover:bg-amber-600 shadow" title="ตีกลับ/คืนสต็อก"><i class="fa-solid fa-arrow-rotate-left"></i></button>`;
+        } else {
+          actions = `<button class="action-btn bg-slate-300 text-slate-500 cursor-not-allowed shadow" disabled title="ดูรายละเอียด"><i class="fa-solid fa-eye"></i></button>`;
+        }
+        return `<tr class="border-b border-slate-100 order-row" onclick="openOrderDetail('${orderId}')">
+          <td class="p-2 sm:p-3 font-mono font-bold text-blue-700 text-xs sm:text-sm">${orderId}</td>
+          <td class="p-2 sm:p-3 text-slate-600 text-xs hidden sm:table-cell">${dateFormatted}</td>
+          <td class="p-2 sm:p-3 font-medium text-xs sm:text-sm">${branch}</td>
+          <td class="p-2 sm:p-3 text-right font-bold text-xs sm:text-sm">${Number(o['Grand Total']).toLocaleString('th-TH',{minimumFractionDigits:2})}</td>
+          <td class="p-2 sm:p-3 text-center whitespace-nowrap"><span class="px-2 py-1 rounded-full text-xs font-semibold ${statusBadge(status)}">${status}</span></td>
+          <td class="p-2 sm:p-3 text-center text-xs text-slate-500 hidden md:table-cell">${renderTrackingCell(tracking)}</td>
+          <td class="p-2 sm:p-3 text-center whitespace-nowrap">${actions}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function statusBadge(status) {
+      if (status.indexOf('รอการยืนยัน') !== -1) return 'bg-yellow-100 text-yellow-700';
+      if (status.indexOf('ตัดสต็อก') !== -1) return 'bg-blue-100 text-blue-700';
+      if (status.indexOf('จัดส่ง') !== -1) return 'bg-purple-100 text-purple-700';
+      if (status.indexOf('ยกเลิก') !== -1 || status.indexOf('เสร็จสิ้น') !== -1) return 'bg-slate-200 text-slate-500';
+      return 'bg-slate-100 text-slate-600';
+    }
+
+    function formatDate(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return ts;
+      const yyyy = d.getFullYear(); const mm = String(d.getMonth()+1).padStart(2,'0'); const dd = String(d.getDate()).padStart(2,'0');
+      const hh = String(d.getHours()).padStart(2,'0'); const min = String(d.getMinutes()).padStart(2,'0'); const ss = String(d.getSeconds()).padStart(2,'0');
+      return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
+    }
+
+    async function confirmOrder(id) { if (!confirm('ยืนยันและตัดสต็อก?')) return; await apiPost('confirmOrder', { orderId: id }); loadOrders(); }
+    async function cancelOrder(id) { if (!confirm('ยกเลิกออเดอร์นี้?')) return; await apiPost('cancelOrder', { orderId: id }); loadOrders(); }
+    async function cancelRestock(id) { if (!confirm('ยกเลิกและคืนสต็อก?')) return; await apiPost('cancelAndRestock', { orderId: id }); loadOrders(); }
+    async function completeOrder(id) { await apiPost('completeOrder', { orderId: id }); loadOrders(); }
+    async function returnRestock(id) { if (!confirm('คืนสต็อก?')) return; await apiPost('returnAndRestock', { orderId: id }); loadOrders(); }
+
+    function openTrackingModal(orderId) {
+      selectedOrderId = orderId;
+      document.getElementById('tracking-modal').classList.remove('hidden');
+      document.getElementById('tracking-input').value = '';
+      document.getElementById('seller-own-fleet').checked = false;
+      document.getElementById('tracking-input').disabled = false;
+    }
+    function closeTrackingModal() { document.getElementById('tracking-modal').classList.add('hidden'); selectedOrderId = null; }
+    function toggleSellerFleet(checkbox) {
+      const input = document.getElementById('tracking-input');
+      if (checkbox.checked) { input.value = 'Seller Own Fleet'; input.disabled = true; }
+      else { input.disabled = false; input.value = ''; }
+    }
+    document.getElementById('confirm-tracking-btn').onclick = async function() {
+      const input = document.getElementById('tracking-input');
+      const tracking = input.disabled ? 'Seller Own Fleet' : input.value.trim();
+      if (!selectedOrderId) return;
+      await apiPost('shipOrder', { orderId: selectedOrderId, tracking });
+      closeTrackingModal();
+      loadOrders();
+    };
+
+    function openOrderDetail(orderId) {
+      const order = ordersData.find(o => o['Order ID'] === orderId);
+      if (!order) return;
+      const items = parseOrderItems(order['Items']);
+      const tracking = order['Tracking'] || '';
+      const status = order['Status'];
+      const trackingHtml = tracking ? `<p><strong>Tracking:</strong> ${renderTrackingCell(tracking)}</p>` : '';
+      const actionsHtml = getOrderDetailActions(orderId, status);
+      const html = `
+        <div style="font-family:'Prompt',sans-serif;max-width:100%;">
+          <div style="background:#0b2b5c;color:#fff;padding:16px;text-align:center;border-radius:12px 12px 0 0;">
+            <h2 style="margin:0;font-size:18px;">ระบบสั่งซื้อสินค้า Math Talent</h2>
+            <p style="margin:4px 0 0;opacity:0.85;font-size:13px;">ใบแจ้งรายการสั่งซื้อ / ใบวางบิล</p>
+          </div>
+          <div style="padding:16px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 12px 12px;">
+            <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:15px;background:#fafafa;font-size:13px;">
+              <p style="margin:0 0 4px;"><strong>บริษัท แมท ทาเล้นท์ จำกัด (สำนักงานใหญ่)</strong></p>
+              <p style="margin:0 0 4px;">เลขประจำตัวผู้เสียภาษี 0105557023266</p>
+              <p style="margin:0 0 4px;">254 อาคารวิทยกิตติ์ ชั้น 18 ถนนพญาไท แขวงปทุมวัน เขตปทุมวัน กรุงเทพฯ 10330</p>
+              <p style="margin:0;">โทร 095-660-2989</p>
+            </div>
+            <div style="margin-bottom:15px;font-size:14px;">
+              <p><strong>Order ID:</strong> ${order['Order ID']}</p>
+              <p><strong>วันที่:</strong> ${formatDate(order['Timestamp'])}</p>
+              <p><strong>สาขา:</strong> ${order['Branch']||'-'}</p>
+              <p><strong>ชื่อผู้สั่ง:</strong> ${order['CustomerName']||'-'}</p>
+              ${trackingHtml}
+            </div>
+            <table style="width:100%;border-collapse:collapse;margin-bottom:15px;">
+              <thead><tr style="background:#f1f5f9;"><th style="padding:8px;text-align:left">สินค้า</th><th style="padding:8px;text-align:center">จำนวน</th><th style="padding:8px;text-align:right">ราคา</th><th style="padding:8px;text-align:right">รวม</th></tr></thead>
+              <tbody>${items.map(item => `<tr><td>${item.name}</td><td style="text-align:center">${item.quantity}</td><td style="text-align:right">${item.price.toFixed(2)}</td><td style="text-align:right">${item.subtotal.toFixed(2)}</td></tr>`).join('')}</tbody>
+            </table>
+            <div style="text-align:right;font-size:14px;">
+              <p>ราคารวม: ${Number(order['Subtotal']).toFixed(2)} บาท</p>
+              <p>VAT 7%: ${Number(order['VAT']).toFixed(2)} บาท</p>
+              <p style="font-size:16px;font-weight:bold;color:#1e40af;">ยอดรวมสุทธิ: ${Number(order['Grand Total']).toFixed(2)} บาท</p>
+            </div>
+            <div class="flex gap-2 mt-4 justify-end">${actionsHtml}</div>
+          </div>
+        </div>`;
+      document.getElementById('order-detail-content').innerHTML = html;
+      document.getElementById('order-detail-modal').classList.remove('hidden');
+    }
+
+    function getOrderDetailActions(orderId, status) {
+      let actions = '';
+      if (status === 'รอการยืนยัน') {
+        actions = `<button onclick="closeOrderDetailModal(); confirmOrder('${orderId}')" class="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-bold">ยืนยัน & ตัดสต็อก</button>
+          <button onclick="closeOrderDetailModal(); cancelOrder('${orderId}')" class="px-3 py-1.5 bg-red-500 text-white rounded-lg text-xs font-bold">ยกเลิก</button>`;
+      } else if (status === 'ตัดสต็อกแล้ว (รอส่ง)') {
+        actions = `<button onclick="closeOrderDetailModal(); openTrackingModal('${orderId}')" class="px-3 py-1.5 bg-blue-500 text-white rounded-lg text-xs font-bold">แจ้งจัดส่ง</button>
+          <button onclick="closeOrderDetailModal(); cancelRestock('${orderId}')" class="px-3 py-1.5 bg-red-500 text-white rounded-lg text-xs font-bold">ยกเลิก & คืนสต็อก</button>`;
+      } else if (status === 'จัดส่งแล้ว') {
+        actions = `<button onclick="closeOrderDetailModal(); completeOrder('${orderId}')" class="px-3 py-1.5 bg-blue-500 text-white rounded-lg text-xs font-bold">เสร็จสิ้น</button>
+          <button onclick="closeOrderDetailModal(); returnRestock('${orderId}')" class="px-3 py-1.5 bg-amber-500 text-white rounded-lg text-xs font-bold">ตีกลับ/คืนสต็อก</button>`;
+      }
+      return actions;
+    }
+
+    function closeOrderDetailModal() { document.getElementById('order-detail-modal').classList.add('hidden'); }
+
+    function parseOrderItems(text) {
+      if (!text) return [];
+      try { if (text.trim().startsWith('[')) { const arr = JSON.parse(text); if (Array.isArray(arr)) return arr; } } catch (e) {}
+      const parts = text.split(' | ');
+      return parts.map(part => {
+        const match = part.match(/^(.*?)\s+x(\d+)\s+\(([\d.]+)\s*THB\)/);
+        if (match) return { name: match[1].trim(), quantity: parseInt(match[2]), subtotal: parseFloat(match[3]), price: parseFloat(match[3]) / parseInt(match[2]) };
+        const oldMatch = part.match(/\[?([^\]]*?)\]?\s*(.+?)\s+x(\d+)\s+\(([\d.]+)\s*THB\)/);
+        if (oldMatch) return { number: oldMatch[1].trim(), name: oldMatch[2].trim(), quantity: parseInt(oldMatch[3]), subtotal: parseFloat(oldMatch[4]), price: parseFloat(oldMatch[4]) / parseInt(oldMatch[3]) };
+        return null;
+      }).filter(Boolean);
+    }
+
+    // ==================== STOCK ====================
+    async function loadStock() {
+      try {
+        stockData = await apiGet('getStockData');
+        categories = await apiGet('getCategories');
+        populateStockCategoryChips();
+        renderStock();
+      } catch (e) { alert('โหลดข้อมูลสต็อกไม่สำเร็จ: ' + e.message); }
+    }
+
+    function populateStockCategoryChips() {
+      const container = document.getElementById('stock-category-chips');
+      container.innerHTML = '<button class="category-chip chip-active" data-category="" onclick="filterStockCategory(this)">ทั้งหมด</button>';
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'category-chip bg-slate-100 text-slate-600';
+        btn.dataset.category = cat;
+        btn.textContent = cat;
+        btn.onclick = function() { filterStockCategory(this); };
+        container.appendChild(btn);
+      });
+    }
+
+    function filterStockCategory(btn) {
+      currentCategoryFilter = btn.dataset.category || '';
+      document.querySelectorAll('#stock-category-chips .category-chip').forEach(chip => {
+        if (chip === btn) chip.className = 'category-chip chip-active';
+        else chip.className = 'category-chip bg-slate-100 text-slate-600';
+      });
+      renderStock();
+    }
+
+    function filterStock() { renderStock(); }
+
+    function isShippingNumber(num) {
+      return num === '0' || String(num).startsWith('0.');
+    }
+
+    function getFilteredStockItems() {
+      const searchTerm = document.getElementById('stock-search-input').value.trim().toLowerCase();
+      let filtered = stockData;
+      if (currentCategoryFilter) filtered = filtered.filter(s => s.category === currentCategoryFilter);
+      if (searchTerm) {
+        filtered = filtered.filter(s => 
+          (s.productName && s.productName.toLowerCase().includes(searchTerm)) ||
+          (s.number && s.number.toString().includes(searchTerm)) ||
+          (s.productCode && s.productCode.toLowerCase().includes(searchTerm))
+        );
+      }
+      // sort: shipping first, then numeric
+      filtered.sort((a,b) => {
+        if (isShippingNumber(a.number) && !isShippingNumber(b.number)) return -1;
+        if (!isShippingNumber(a.number) && isShippingNumber(b.number)) return 1;
+        return parseFloat(a.number) - parseFloat(b.number);
+      });
+      return filtered;
+    }
+
+    function getCategoryColor(category) {
+      const colorMap = {
+        'สื่อคณิตศาสตร์': 'bg-blue-100 text-blue-700',
+        'สื่อวิทยาศาสตร์': 'bg-rose-100 text-rose-700',
+        'อุปกรณ์คอมพิวเตอร์-ไอที': 'bg-purple-100 text-purple-700',
+        'เบ็ดเตล็ด': 'bg-gray-100 text-gray-700',
+        'After School': 'bg-amber-100 text-amber-700',
+        'ออกบูธ': 'bg-green-100 text-green-700'
+      };
+      if (colorMap[category]) return colorMap[category];
+      const fallback = ['bg-blue-100 text-blue-700','bg-green-100 text-green-700','bg-purple-100 text-purple-700','bg-amber-100 text-amber-700','bg-rose-100 text-rose-700','bg-indigo-100 text-indigo-700','bg-cyan-100 text-cyan-700','bg-lime-100 text-lime-700','bg-gray-100 text-gray-700'];
+      const idx = (category?.charCodeAt(0) || 0) % fallback.length;
+      return fallback[idx];
+    }
+
+    function getStatusChip(status) {
+      const map = {
+        'มีของ': 'bg-emerald-100 text-emerald-700',
+        '⚠️ใกล้หมดแล้ว!': 'bg-yellow-100 text-yellow-700',
+        '❌หมดแล้ว': 'bg-red-100 text-red-700'
+      };
+      return map[status] || 'bg-slate-100 text-slate-600';
+    }
+
+    function computeStatus(item) {
+      // ถ้ามี children
+      if (item.children && item.children.length > 0) {
+        const totalStock = item.children.reduce((sum, c) => sum + (Number(c.stock) || 0), 0);
+        const totalLowStock = item.children.reduce((sum, c) => sum + (Number(c.lowStock) || 0), 0);
+        const avgStock = totalStock / item.children.length;
+        const avgLowStock = totalLowStock / item.children.length;
+        if (avgStock <= 0) return '❌หมดแล้ว';
+        if (avgStock <= avgLowStock) return '⚠️ใกล้หมดแล้ว!';
+        return 'มีของ';
+      }
+      // ไม่มี children ใช้ main
+      const stock = Number(item.stock) || 0;
+      const lowStock = Number(item.lowStock) || 0;
+      if (stock <= 0) return '❌หมดแล้ว';
+      if (stock <= lowStock) return '⚠️ใกล้หมดแล้ว!';
+      return 'มีของ';
+    }
+
+    // สร้าง array สำหรับแสดงผล รวม main และ children ของค่าส่งเสมอ
+    function buildDisplayItems() {
+      const filtered = getFilteredStockItems();
+      const display = [];
+      filtered.forEach(main => {
+        display.push({ ...main, isChild: false });
+        // สำหรับค่าส่ง แสดง children ทันทีโดยไม่ต้องกด toggle
+        if (isShippingNumber(main.number) && main.children && main.children.length) {
+          main.children.forEach(child => {
+            display.push({ ...child, isChild: true, parentNumber: main.number });
+          });
+        }
+        // สำหรับ main อื่น ให้ children ถูก toggle ตาม expandedProducts
+        else if (!isShippingNumber(main.number) && main.children && main.children.length && expandedProducts.has(main.number)) {
+          main.children.forEach(child => {
+            display.push({ ...child, isChild: true, parentNumber: main.number });
+          });
+        }
+      });
+      return display;
+    }
+
+    function renderStock() {
+      const displayItems = buildDisplayItems();
+
+      if (stockView === 'gallery') {
+        const grid = document.getElementById('stock-gallery-view');
+        grid.classList.remove('hidden');
+        document.getElementById('stock-table-view').classList.add('hidden');
+        grid.innerHTML = displayItems.map(item => renderGalleryCard(item, item.isChild)).join('');
+      } else {
+        const table = document.getElementById('stock-table-view');
+        table.classList.remove('hidden');
+        document.getElementById('stock-gallery-view').classList.add('hidden');
+        const tbody = document.getElementById('stock-table-tbody');
+        const thCheckbox = document.getElementById('stock-th-checkbox');
+        if (stockSelectMode) thCheckbox.classList.remove('hidden'); else thCheckbox.classList.add('hidden');
+        tbody.innerHTML = displayItems.map(item => renderTableRow(item, item.isChild)).join('');
+      }
+
+      if (sortMode) initSortable();
+      else destroySortable();
+      updateStockActionBar();
+    }
+
+    function renderGalleryCard(item, isChild = false) {
+      const pics = item.pictureUrls && item.pictureUrls.length ? item.pictureUrls : (item.pictureUrl ? [item.pictureUrl] : []);
+      const firstPic = pics.length > 0 ? getDirectImageUrl(pics[0]) : '';
+      const picHtml = firstPic ? `<img src="${firstPic}" class="w-full h-40 object-contain rounded-t-xl bg-slate-50" onerror="this.style.display='none'">` :
+        '<div class="w-full h-40 bg-slate-100 flex items-center justify-center rounded-t-xl"><i class="fa-solid fa-image text-slate-300 text-3xl"></i></div>';
+      const checkbox = (stockSelectMode && !isShippingNumber(item.number)) ? `<input type="checkbox" class="stock-checkbox absolute top-2 right-2 w-4 h-4 z-10 accent-blue-600" data-number="${item.number}" ${selectedProducts.has(item.number) ? 'checked' : ''} onclick="event.stopPropagation(); toggleProductCheckbox(this)">` : '';
+      const sortHandle = sortMode && !isShippingNumber(item.number) ? '<span class="absolute top-2 left-2 text-slate-400 draggable-handle"><i class="fa-solid fa-grip-vertical"></i></span>' : '';
+      const status = computeStatus(item);
+      const statusChip = `<span class="status-chip ${getStatusChip(status)}">${status}</span>`;
+      const displayName = isChild ? (item.choiceName || item.name || '') : (item.productName || item.choiceName || '');
+      return `<div class="stock-card bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-lg transition relative" data-number="${item.number}" data-child="${isChild ? 'true' : 'false'}" onclick="openProductDetail('${item.number}')">
+        <div class="relative">
+          ${picHtml}
+          ${checkbox}
+          ${sortHandle}
+        </div>
+        <div class="p-3">
+          <div class="flex justify-between items-start mb-1">
+            <h3 class="font-bold text-slate-900 text-sm">${displayName} <span class="text-xs text-slate-400">(${item.number})</span></h3>
+            ${statusChip}
+          </div>
+          <div class="flex justify-between items-center text-xs text-slate-600 mb-2">
+            <span>ราคา: <b>${Number(item.price).toFixed(2)}</b></span>
+            <span>สต็อก: <b>${item.stock}</b></span>
+          </div>
+          <div class="flex justify-between items-center text-xs text-slate-500 mb-2">
+            <span>Awaiting: <b class="text-blue-700">${item.awaitingShipment || 0}</b></span>
+            <span>Low Stock: <b>${item.lowStock}</b></span>
+          </div>
+          <button onclick="event.stopPropagation(); openEditProduct('${item.number}')" class="w-full mt-2 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-xs font-bold hover:bg-blue-200 transition"><i class="fa-solid fa-pencil mr-1"></i>แก้ไข</button>
+        </div>
+      </div>`;
+    }
+
+    function renderTableRow(item, isChild = false) {
+      const isShipping = isShippingNumber(item.number);
+      const categoryChip = item.category ? `<span class="category-chip ${getCategoryColor(item.category)}">${item.category}</span>` : '<span class="text-slate-400">-</span>';
+      const status = computeStatus(item);
+      const statusChip = `<span class="status-chip ${getStatusChip(status)}">${status}</span>`;
+      const checkbox = (stockSelectMode && !isShipping) ? `<td class="p-2 text-center"><input type="checkbox" class="stock-checkbox" data-number="${item.number}" ${selectedProducts.has(item.number) ? 'checked' : ''} onclick="event.stopPropagation(); toggleProductCheckbox(this)"></td>` : (stockSelectMode ? '<td class="p-2"></td>' : '');
+      const sortHandle = (sortMode && !isShipping) ? '<i class="fa-solid fa-grip-vertical draggable-handle text-slate-400 ml-1"></i>' : '';
+      const childIndent = isChild ? 'pl-8' : '';
+      const displayName = isChild ? (item.choiceName || item.name || '') : (item.productName || item.choiceName || '');
+      return `<tr class="border-b hover:bg-slate-50 cursor-pointer ${isChild ? 'bg-slate-50/50' : ''}" data-number="${item.number}" data-child="${isChild ? 'true' : 'false'}" onclick="openProductDetail('${item.number}')">
+        ${checkbox}
+        <td class="p-2 font-mono ${childIndent}">${item.number} ${sortHandle}</td>
+        <td class="p-2 ${childIndent}">${displayName}</td>
+        <td class="p-2">${categoryChip}</td>
+        <td class="p-2 text-right">${Number(item.price).toFixed(2)}</td>
+        <td class="p-2 text-right">${item.stock}</td>
+        <td class="p-2 text-right text-blue-700">${item.awaitingShipment || 0}</td>
+        <td class="p-2 text-center">${statusChip}</td>
+        <td class="p-2 text-center whitespace-nowrap">
+          <button onclick="event.stopPropagation(); openEditProduct('${item.number}')" class="text-slate-400 hover:text-blue-600 p-1"><i class="fa-solid fa-pencil"></i></button>
+          ${!isChild && item.children && item.children.length ? `<button onclick="event.stopPropagation(); toggleChildren('${item.number}')" class="text-slate-400 hover:text-blue-600 p-1 ml-1"><i class="fa-solid fa-chevron-${expandedProducts.has(item.number) ? 'up' : 'down'}"></i></button>` : ''}
+        </td>
+      </tr>`;
+    }
+
+    function toggleChildren(number) {
+      if (expandedProducts.has(number)) expandedProducts.delete(number);
+      else expandedProducts.add(number);
+      renderStock();
+    }
+
+    // ==================== STOCK SELECTION ====================
+    function toggleStockSelectMode() {
+      stockSelectMode = !stockSelectMode;
+      if (!stockSelectMode) selectedProducts.clear();
+      const btn = document.getElementById('stock-select-mode-btn');
+      if (stockSelectMode) btn.classList.add('bg-slate-200');
+      else btn.classList.remove('bg-slate-200');
+      renderStock();
+    }
+
+    function toggleProductCheckbox(checkbox) {
+      const num = checkbox.dataset.number;
+      if (checkbox.checked) selectedProducts.add(num);
+      else selectedProducts.delete(num);
+      updateStockActionBar();
+    }
+
+    function toggleSelectAllProducts(master) {
+      const filtered = getFilteredStockItems().filter(item => !isShippingNumber(item.number));
+      if (master.checked) filtered.forEach(item => selectedProducts.add(item.number));
+      else filtered.forEach(item => selectedProducts.delete(item.number));
+      updateStockActionBar();
+      renderStock();
+    }
+
+    function updateStockActionBar() {
+      const bar = document.getElementById('stock-action-bar');
+      const count = document.getElementById('stock-selected-count');
+      if (count) count.textContent = selectedProducts.size;
+      if (bar) {
+        if (stockSelectMode) bar.classList.remove('hidden');
+        else bar.classList.add('hidden');
+      }
+    }
+
+    async function duplicateSelectedProducts() {
+      if (selectedProducts.size === 0) return;
+      if (!confirm(`ทำรายการซ้ำ ${selectedProducts.size} รายการ?`)) return;
+      for (const num of Array.from(selectedProducts)) {
+        await apiPost('duplicateProduct', { number: num });
+      }
+      selectedProducts.clear();
+      await loadStock();
+      showToast('ทำรายการซ้ำแล้ว', true);
+    }
+
+    async function deleteSelectedProducts() {
+      if (selectedProducts.size === 0) return;
+      if (!confirm(`ต้องการลบ ${selectedProducts.size} รายการ?`)) return;
+      for (const num of Array.from(selectedProducts)) {
+        const item = findItemByNumber(num);
+        if (item && item.children) {
+          for (const child of item.children) {
+            await apiPost('deleteVariant', { variantNumber: child.number });
+          }
+        }
+        await apiPost('deleteProduct', { number: num });
+      }
+      selectedProducts.clear();
+      await loadStock();
+      showToast('ลบรายการแล้ว', true);
+    }
+
+    // ==================== STOCK PRINT ====================
+    function printSelectedProducts() {
+      const selected = stockData.filter(item => selectedProducts.has(item.number));
+      if (selected.length === 0) return;
+      openStockPrintModal(selected);
+    }
+
+    function openStockPrintModal(items) {
+      const modal = document.getElementById('stock-print-modal');
+      modal._printItems = items;
+      document.getElementById('stock-print-copies').value = 1;
+      renderStockPrintPreview();
+      modal.classList.remove('hidden');
+    }
+
+    function closeStockPrintModal() {
+      document.getElementById('stock-print-modal').classList.add('hidden');
+    }
+
+    function renderStockPrintPreview() {
+      const copies = Number(document.getElementById('stock-print-copies').value) || 1;
+      const items = document.getElementById('stock-print-modal')._printItems || [];
+      const container = document.getElementById('stock-print-area');
+      const repeated = [];
+      items.forEach(item => {
+        for (let i = 0; i < copies; i++) repeated.push(item);
+      });
+
+      container.style.gridTemplateColumns = 'repeat(5, 1fr)';
+      container.style.gap = '2px';
+
+      container.innerHTML = repeated.map((item, idx) => {
+        const safeId = `stock-barcode-${idx}`;
+        return `
+          <div class="barcode-item" style="width:100%; margin:0 auto; text-align:center; border:1px dashed #cbd5e1; border-radius:0 !important; padding:2px;">
+            <div style="font-size:11px; font-weight:600;">${item.productName}</div>
+            <svg id="${safeId}" style="width:100%; height:55px; display:block; margin:0 auto;"></svg>
+            <div style="font-family:monospace; font-weight:bold; color:#1e40af; font-size:11px;">${item.number}</div>
+          </div>
+        `;
+      }).join('');
+
+      setTimeout(() => {
+        repeated.forEach((item, idx) => {
+          const el = document.getElementById(`stock-barcode-${idx}`);
+          if (el) {
+            try {
+              JsBarcode(el, item.number, {
+                format: 'CODE128',
+                width: 1,
+                height: 55,
+                margin: 10,
+                displayValue: false
+              });
+            } catch (e) { console.error('Barcode generation error:', e); }
+          }
+        });
+      }, 100);
+    }
+
+    // ==================== SORTING ====================
+    function toggleStockView() {
+      stockView = stockView === 'gallery' ? 'table' : 'gallery';
+      const btn = document.getElementById('stock-view-toggle-btn');
+      if (stockView === 'gallery') btn.innerHTML = '<i data-lucide="grid-2x2" class="w-5 h-5"></i>';
+      else btn.innerHTML = '<i data-lucide="table-properties" class="w-5 h-5"></i>';
+      lucide.createIcons();
+      renderStock();
+    }
+
+    function toggleSortMode() {
+      sortMode = !sortMode;
+      const btn = document.getElementById('sort-mode-btn');
+      if (sortMode) {
+        btn.classList.add('sort-mode-active');
+        btn.innerHTML = '<i data-lucide="check" class="w-5 h-5"></i>';
+        lucide.createIcons();
+        renderStock();
+      } else {
+        btn.classList.remove('sort-mode-active');
+        btn.innerHTML = '<i data-lucide="grip-vertical" class="w-5 h-5"></i>';
+        lucide.createIcons();
+        saveNewOrder();
+      }
+    }
+
+    function initSortable() {
+      destroySortable();
+      const el = stockView === 'gallery' ? document.getElementById('stock-gallery-view') : document.getElementById('stock-table-tbody');
+      if (el) {
+        const inst = Sortable.create(el, { 
+          animation: 150, 
+          handle: '.draggable-handle', 
+          ghostClass: 'drag-ghost',
+          filter: (evt, el) => isShippingNumber(el.dataset.number || '')
+        });
+        sortableInstances.push(inst);
+      }
+    }
+
+    function destroySortable() {
+      sortableInstances.forEach(inst => inst.destroy());
+      sortableInstances = [];
+    }
+
+    async function saveNewOrder() {
+      const searchTerm = document.getElementById('stock-search-input').value.trim();
+      if (searchTerm || currentCategoryFilter) {
+        showToast('กรุณายกเลิกการค้นหา / กรองหมวดหมู่ก่อนบันทึกลำดับ', false);
+        return;
+      }
+
+      let newOrder = [];
+      if (stockView === 'gallery') {
+        newOrder = Array.from(document.querySelectorAll('#stock-gallery-view .stock-card'))
+          .filter(card => card.dataset.child !== 'true')
+          .map(card => card.dataset.number)
+          .filter(num => !isShippingNumber(num));
+      } else {
+        newOrder = Array.from(document.querySelectorAll('#stock-table-tbody tr'))
+          .filter(tr => tr.dataset.child !== 'true')
+          .map(tr => tr.dataset.number)
+          .filter(num => !isShippingNumber(num));
+      }
+
+      if (newOrder.length === 0) return;
+
+      try {
+        await apiPost('reorderProducts', { newOrder });
+        await loadStock();
+      } catch (e) {
+        alert('บันทึกลำดับไม่สำเร็จ: ' + e.message);
+      }
+    }
+
+    function getDirectImageUrl(url) {
+      if (!url) return '';
+      let fileId = '';
+      if (url.includes('/file/d/')) { const m = url.match(/\/d\/([^/]+)/); if (m) fileId = m[1]; }
+      else if (url.includes('open?id=')) { const m = url.match(/id=([^&]+)/); if (m) fileId = m[1]; }
+      else if (url.includes('drive.google.com')) { const m = url.match(/[-\w]{25,}/); if (m) fileId = m[0]; }
+      return fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w500` : url;
+    }
+
+    // ==================== FIND ITEM BY NUMBER (รวม children) ====================
+    function findItemByNumber(number) {
+      for (let main of stockData) {
+        if (main.number === number) return main;
+        if (main.children && main.children.some(c => c.number === number)) {
+          return main.children.find(c => c.number === number);
+        }
+      }
+      return null;
+    }
+
+    // ==================== PRODUCT DETAIL (READ-ONLY) ====================
+    function openProductDetail(number) {
+      const item = findItemByNumber(number);
+      if (!item) return;
+      const pics = item.pictureUrls && item.pictureUrls.length ? item.pictureUrls : (item.pictureUrl ? [item.pictureUrl] : []);
+      const firstPic = pics.length > 0 ? getDirectImageUrl(pics[0]) : '';
+      const imgHtml = firstPic ? `<img src="${firstPic}" class="w-full max-h-64 object-contain rounded-lg border mb-4">` : '';
+      const childrenHtml = item.children && item.children.length ? `
+        <div class="mt-4">
+          <h4 class="font-bold text-slate-700 mb-2">ตัวเลือก</h4>
+          <table class="w-full text-sm">
+            <thead><tr class="bg-slate-100"><th class="p-2 text-left">ลำดับ</th><th class="p-2 text-left">ชื่อ</th><th class="p-2 text-right">ราคา</th><th class="p-2 text-right">สต็อก</th><th class="p-2 text-right">Low Stock</th></tr></thead>
+            <tbody>${item.children.map(c => `<tr><td class="p-2 font-mono">${c.number}</td><td class="p-2">${c.choiceName || c.name}</td><td class="p-2 text-right">${Number(c.price).toFixed(2)}</td><td class="p-2 text-right">${c.stock}</td><td class="p-2 text-right">${c.lowStock}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>` : '';
+      const html = `
+        <div class="space-y-3">
+          ${imgHtml}
+          <h3 class="text-xl font-bold text-slate-800">${item.productName || item.choiceName}</h3>
+          <div class="grid grid-cols-2 gap-4 text-sm">
+            <p><strong>ลำดับ:</strong> <span class="font-mono">${item.number}</span></p>
+            <p><strong>รหัสสินค้า:</strong> ${item.productCode || '-'}</p>
+            <p><strong>หมวดหมู่:</strong> ${item.category || '-'}</p>
+            <p><strong>ราคา:</strong> ฿${Number(item.price).toFixed(2)}</p>
+            <p><strong>สต็อก:</strong> ${item.stock}</p>
+            <p><strong>Low Stock:</strong> ${item.lowStock}</p>
+            <p><strong>Awaiting:</strong> ${item.awaitingShipment || 0}</p>
+            <p><strong>สถานะ:</strong> ${item.status}</p>
+          </div>
+          ${childrenHtml}
+        </div>
+        <div class="flex justify-end mt-6">
+          <button onclick="closeProductDetailModal(); openEditProduct('${item.number}')" class="px-4 py-2 bg-blue-700 text-white rounded-lg text-sm font-bold"><i class="fa-solid fa-pencil mr-1"></i> แก้ไข</button>
+        </div>`;
+      document.getElementById('product-detail-content').innerHTML = html;
+      document.getElementById('product-detail-modal').classList.remove('hidden');
+    }
+
+    function closeProductDetailModal() {
+      document.getElementById('product-detail-modal').classList.add('hidden');
+    }
+
+    // ==================== PRODUCT FORM ====================
+    function openAddProduct() {
+      document.getElementById('product-form-title').textContent = 'เพิ่มสินค้าใหม่';
+      document.getElementById('product-number').value = '';
+      document.getElementById('product-row-index').value = '';
+      document.getElementById('product-name').value = '';
+      document.getElementById('product-code').value = '';
+      document.getElementById('product-price').value = 0;
+      document.getElementById('product-lowstock').value = 3;
+      document.getElementById('product-stock').value = 0;
+      document.getElementById('product-awaiting').value = 0;
+      document.getElementById('product-picture').value = '';
+      document.getElementById('choices-container').innerHTML = '';
+      document.getElementById('product-form-modal').classList.remove('hidden');
+      document.getElementById('delete-product-btn').classList.add('hidden');
+      document.getElementById('duplicate-product-btn').classList.add('hidden');
+      populateProductCategorySelect();
+    }
+
+    function openEditProduct(number) {
+      const item = findItemByNumber(number);
+      if (!item) return;
+      document.getElementById('product-form-title').textContent = 'แก้ไขสินค้า';
+      document.getElementById('product-number').value = item.number;
+      document.getElementById('product-row-index').value = item._row || '';
+      document.getElementById('product-name').value = item.productName || item.choiceName || '';
+      document.getElementById('product-code').value = item.productCode || '';
+      document.getElementById('product-price').value = item.price;
+      document.getElementById('product-lowstock').value = item.lowStock;
+      document.getElementById('product-stock').value = item.stock;
+      document.getElementById('product-awaiting').value = item.awaitingShipment || 0;
+      document.getElementById('product-picture').value = item.pictureUrl || '';
+      populateProductCategorySelect(item.category);
+      const choicesContainer = document.getElementById('choices-container');
+      choicesContainer.innerHTML = '';
+      if (item.children && item.children.length) item.children.forEach(child => addChoiceRow(child));
+      document.getElementById('product-form-modal').classList.remove('hidden');
+      document.getElementById('delete-product-btn').classList.remove('hidden');
+      document.getElementById('duplicate-product-btn').classList.remove('hidden');
+    }
+
+    function closeProductForm() {
+      document.getElementById('product-form-modal').classList.add('hidden');
+      document.getElementById('delete-product-btn').classList.add('hidden');
+      document.getElementById('duplicate-product-btn').classList.add('hidden');
+    }
+
+    function populateProductCategorySelect(selected) {
+      const select = document.getElementById('product-category');
+      select.innerHTML = '';
+      categories.forEach(cat => {
+        const opt = document.createElement('option'); opt.value = cat; opt.textContent = cat; select.appendChild(opt);
+      });
+      if (selected) select.value = selected;
+    }
+
+    function addChoiceRow(childData = null) {
+      const container = document.getElementById('choices-container');
+      const div = document.createElement('div');
+      div.className = 'choice-row mt-2 grid grid-cols-12 gap-1 items-center';
+      div.dataset.number = childData ? childData.number : '';
+      div.innerHTML = `
+        <input type="text" value="${childData ? childData.choiceName : ''}" placeholder="ชื่อ choice" class="col-span-3 border rounded px-2 py-1 text-xs">
+        <input type="number" value="${childData ? childData.price : ''}" placeholder="ราคา" class="col-span-2 border rounded px-2 py-1 text-xs">
+        <input type="number" value="${childData ? childData.stock : ''}" placeholder="สต็อก" class="col-span-2 border rounded px-2 py-1 text-xs">
+        <input type="number" value="${childData ? childData.lowStock : ''}" placeholder="Low" class="col-span-2 border rounded px-2 py-1 text-xs">
+        <input type="text" value="${childData ? childData.productCode : ''}" placeholder="รหัสสินค้า" class="col-span-2 border rounded px-2 py-1 text-xs font-mono">
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-red-500"><i class="fa-solid fa-times"></i></button>
+      `;
+      container.appendChild(div);
+    }
+
+    async function handleProductFormSubmit(e) {
+      e.preventDefault();
+      const number = document.getElementById('product-number').value;
+      const rowIndex = document.getElementById('product-row-index').value;
+      const productData = {
+        productName: document.getElementById('product-name').value,
+        category: document.getElementById('product-category').value,
+        price: Number(document.getElementById('product-price').value) || 0,
+        stock: Number(document.getElementById('product-stock').value) || 0,
+        lowStock: Number(document.getElementById('product-lowstock').value) || 3,
+        awaitingShipment: Number(document.getElementById('product-awaiting').value) || 0,
+        pictureUrl: document.getElementById('product-picture').value,
+        productCode: document.getElementById('product-code').value
+      };
+
+      const choiceInputs = document.querySelectorAll('#choices-container .choice-row');
+      const children = [];
+      choiceInputs.forEach(div => {
+        const inputs = div.querySelectorAll('input');
+        const choiceName = inputs[0].value.trim();
+        if (choiceName) {
+          children.push({
+            number: div.dataset.number || null,
+            choiceName,
+            price: inputs[1].value ? Number(inputs[1].value) : null,
+            stock: inputs[2].value ? Number(inputs[2].value) : 0,
+            lowStock: inputs[3].value ? Number(inputs[3].value) : 3,
+            productCode: inputs[4].value.trim()
+          });
+        }
+      });
+
+      try {
+        if (!number) {
+          const res = await apiPost('addProduct', { product: productData });
+          if (res.success && children.length) {
+            for (const child of children) {
+              await apiPost('addVariant', { 
+                mainNumber: res.number, 
+                variantName: child.choiceName, 
+                variantPrice: child.price,
+                variantStock: child.stock,
+                variantLowStock: child.lowStock,
+                variantProductCode: child.productCode
+              });
+            }
+          }
+        } else {
+          if (rowIndex !== '') {
+            await apiPost('updateStockItem', { rowIndex: Number(rowIndex), itemData: productData });
+          }
+          const existingChildren = children.filter(c => c.number);
+          if (existingChildren.length) {
+            await apiPost('updateVariantStock', { mainNumber: number, children: existingChildren });
+          }
+          const newChildren = children.filter(c => !c.number);
+          for (const child of newChildren) {
+            await apiPost('addVariant', { 
+              mainNumber: number, 
+              variantName: child.choiceName, 
+              variantPrice: child.price,
+              variantStock: child.stock,
+              variantLowStock: child.lowStock,
+              variantProductCode: child.productCode
+            });
+          }
+        }
+        closeProductForm();
+        await loadStock();
+      } catch (err) {
+        alert('บันทึกไม่สำเร็จ: ' + err.message);
+      }
+    }
+
+    async function deleteCurrentProduct() {
+      const number = document.getElementById('product-number').value;
+      if (!number) return;
+      if (!confirm(`ต้องการลบสินค้า ${number} ?`)) return;
+      try {
+        await apiPost('deleteProduct', { number });
+        closeProductForm();
+        await loadStock();
+        showToast('ลบสินค้าแล้ว', true);
+      } catch (e) {
+        alert('ลบไม่สำเร็จ: ' + e.message);
+      }
+    }
+
+    async function duplicateCurrentProduct() {
+      const number = document.getElementById('product-number').value;
+      if (!number) return;
+      if (!confirm(`ทำรายการซ้ำ ${number} ?`)) return;
+      try {
+        await apiPost('duplicateProduct', { number });
+        closeProductForm();
+        await loadStock();
+        showToast('ทำรายการซ้ำแล้ว', true);
+      } catch (e) {
+        alert('ทำรายการซ้ำไม่สำเร็จ: ' + e.message);
+      }
+    }
+
+    // ==================== SCANNER ====================
+    function startScanner(target) {
+      document.getElementById('scanner-overlay').classList.remove('hidden');
+      document.getElementById('scanner-reader').innerHTML = '';
+      const qr = new Html5Qrcode('scanner-reader');
+      scannerInstance = qr;
+      const formatsToSupport = [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E
+      ];
+      qr.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 250, height: 250 }, formatsToSupport },
+        (decodedText) => {
+          if (target === 'tracking') {
+            if (!document.getElementById('seller-own-fleet').checked) {
+              document.getElementById('tracking-input').value = decodedText;
+            }
+          } else if (target === 'product') {
+            document.getElementById('product-code').value = decodedText;
+          } else if (target === 'search') {
+            const found = findItemByNumber(decodedText);
+            if (found) openProductDetail(found.number);
+            else {
+              document.getElementById('stock-search-input').value = decodedText;
+              filterStock();
+            }
+          }
+          stopScanner();
+        },
+        (error) => { /* ignore */ }
+      ).catch(err => {
+        alert('ไม่สามารถใช้กล้องได้: ' + err.message);
+        stopScanner();
+      });
+    }
+
+    function stopScanner() {
+      if (scannerInstance) { scannerInstance.stop().then(() => scannerInstance.clear()).catch(() => {}); scannerInstance = null; }
+      document.getElementById('scanner-overlay').classList.add('hidden');
+    }
+
+    window.addEventListener('load', () => {
+      lucide.createIcons();
+      loadOrders();
+    });
+  </script>
+</body>
+</html>
